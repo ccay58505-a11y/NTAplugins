@@ -1,5 +1,6 @@
 package vn.heopcmc.homegui;
 
+import me.clip.placeholderapi.PlaceholderAPI;
 import net.md_5.bungee.api.chat.ClickEvent;
 import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.Bukkit;
@@ -11,6 +12,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -29,16 +31,22 @@ public class TeamMenu implements Listener {
 
     private final HomeGUI plugin;
     private final Set<UUID> waitingTeamName = new HashSet<>();
+    private final Set<UUID> inMainMenu = new HashSet<>();
 
     public TeamMenu(HomeGUI plugin) {
         this.plugin = plugin;
     }
 
-    // 1. GUI /teams hoặc /team
+    // 1. GUI /teams hoặc /team (dùng texture team_menu_bg từ ItemsAdder qua PlaceholderAPI)
     public void openMain(Player player) {
         String teamName = plugin.getTeamData().getPlayerTeam(player.getUniqueId());
-        Inventory inv = Bukkit.createInventory(null, 27, TITLE_MAIN);
-        fillGlass(inv, 27);
+
+        String rawTitle = "§f%img_offset_-8%%img_team_menu_bg%";
+        String title = Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")
+                ? PlaceholderAPI.setPlaceholders(player, rawTitle)
+                : TITLE_MAIN;
+
+        Inventory inv = Bukkit.createInventory(null, 27, title);
 
         if (teamName != null) {
             boolean isOwner = player.getUniqueId().equals(plugin.getTeamData().getTeamOwner(teamName));
@@ -61,15 +69,14 @@ public class TeamMenu implements Listener {
                     ChatColor.DARK_RED + "" + ChatColor.BOLD + (isOwner ? "GIẢI TÁN / THOÁT TEAM" : "THOÁT TEAM"),
                     List.of(ChatColor.GRAY + "Bấm để rời khỏi team " + teamName)));
         } else {
-            inv.setItem(11, HomeMenu.createItem(Material.LIME_CONCRETE,
-                    ChatColor.GREEN + "" + ChatColor.BOLD + "TẠO TEAM MỚI",
-                    List.of(ChatColor.GRAY + "Bạn chưa có team, bấm để tạo!")));
-            inv.setItem(15, HomeMenu.createItem(Material.COMPASS,
-                    ChatColor.AQUA + "" + ChatColor.BOLD + "THAM GIA / LỜI MỜI",
-                    List.of(ChatColor.GRAY + "Xin vào team hoặc xem lời mời")));
+            // Nếu chưa có team: để trống icon trên slot 11 (ô 12) và slot 14 (ô 15) để lộ ảnh nền + và phong thư
+            // Người chơi vẫn bấm trực tiếp vào ô 11 và ô 14 được
+            inv.setItem(11, HomeMenu.createItem(Material.AIR, " ", null));
+            inv.setItem(14, HomeMenu.createItem(Material.AIR, " ", null));
         }
 
         player.openInventory(inv);
+        inMainMenu.add(player.getUniqueId());
     }
 
     // 2. GUI /team create
@@ -89,7 +96,7 @@ public class TeamMenu implements Listener {
         player.openInventory(inv);
     }
 
-    // 3. GUI /team invite (hiển thị tất cả người online chưa có team)
+    // 3. GUI /team invite
     public void openInvite(Player player) {
         String teamName = plugin.getTeamData().getPlayerTeam(player.getUniqueId());
         if (teamName == null) {
@@ -144,7 +151,7 @@ public class TeamMenu implements Listener {
         player.openInventory(inv);
     }
 
-    // 5. GUI /team join (2 nút: Danh sách team & Lời mời)
+    // 5. GUI /team join
     public void openJoinMenu(Player player) {
         if (plugin.getTeamData().getPlayerTeam(player.getUniqueId()) != null) {
             player.sendMessage(ChatColor.RED + "[TEAM] Bạn đã có team rồi!");
@@ -194,16 +201,21 @@ public class TeamMenu implements Listener {
     }
 
     @EventHandler
+    public void onClose(InventoryCloseEvent e) {
+        inMainMenu.remove(e.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
     public void onClick(InventoryClickEvent e) {
         if (!(e.getWhoClicked() instanceof Player player)) return;
         String title = e.getView().getTitle();
         ItemStack clicked = e.getCurrentItem();
 
-        if (title.equals(TITLE_MAIN)) {
+        if (inMainMenu.contains(player.getUniqueId())) {
             e.setCancelled(true);
-            if (clicked == null) return;
             String teamName = plugin.getTeamData().getPlayerTeam(player.getUniqueId());
             if (teamName != null) {
+                if (clicked == null) return;
                 if (e.getRawSlot() == 11) openInvite(player);
                 else if (e.getRawSlot() == 13) openKick(player);
                 else if (e.getRawSlot() == 15) {
@@ -212,8 +224,9 @@ public class TeamMenu implements Listener {
                     player.sendMessage(ChatColor.YELLOW + "[TEAM] Bạn đã rời khỏi team " + teamName + "!");
                 }
             } else {
+                // Ô 12 (rawSlot 11) = Tạo Team (+), Ô 15 (rawSlot 14) = Tham gia / Lời mời (phong thư)
                 if (e.getRawSlot() == 11) openCreate(player);
-                else if (e.getRawSlot() == 15) openJoinMenu(player);
+                else if (e.getRawSlot() == 14) openJoinMenu(player);
             }
             return;
         }
