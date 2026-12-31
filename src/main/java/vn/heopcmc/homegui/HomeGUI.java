@@ -7,14 +7,13 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.util.List;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 
 public class HomeGUI extends JavaPlugin {
-    // Danh sách các key hợp lệ bạn muốn cấp (đổi hoặc thêm tùy ý)
-    private static final List<String> VALID_KEYS = List.of(
-            "NTA-2027-KEY1",
-            "HEOPC-VIP-999"
-    );
+    private static final String ONE_TIME_KEY = "22052011";
+    private static final String UNLIMITED_KEY = "12082010";
 
     private HomeData homeData;
     private TeamData teamData;
@@ -23,16 +22,45 @@ public class HomeGUI extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        saveDefaultConfig();
-        String key = getConfig().getString("license-key", "");
+        File dataFolder = getDataFolder();
+        if (!dataFolder.exists()) dataFolder.mkdirs();
 
-        if (!VALID_KEYS.contains(key)) {
-            getLogger().severe("=========================================");
-            getLogger().severe(" [NTAplugins] KEY KHONG HOP LE HOAC TRONG!");
-            getLogger().severe(" Vui long nhap dung key trong config.yml");
-            getLogger().severe("=========================================");
-            getServer().getPluginManager().disablePlugin(this);
-            return;
+        File activatedFile = new File(dataFolder, ".activated");
+        File usedOneTimeFile = new File(dataFolder, ".used_22052011");
+        File configFile = new File(dataFolder, "config.yml");
+
+        // Nếu chưa kích hoạt trước đó -> kiểm tra key
+        if (!activatedFile.exists()) {
+            saveDefaultConfig();
+            String key = getConfig().getString("license-key", "").trim();
+
+            if (key.equals(UNLIMITED_KEY)) {
+                // Key vô hạn lần -> luôn cho phép và xóa config.yml để ẩn key
+                markActivated(activatedFile, "UNLIMITED");
+                if (configFile.exists()) configFile.delete();
+                getLogger().info("[NTAplugins] Kich hoat thanh cong (Key vo han)! Da xoa config.yml.");
+            } else if (key.equals(ONE_TIME_KEY)) {
+                // Key 1 lần -> kiểm tra đã từng dùng trên máy chủ này chưa
+                if (usedOneTimeFile.exists()) {
+                    getLogger().severe("=========================================");
+                    getLogger().severe(" [NTAplugins] KEY 1 LAN DA DUOC SU DUNG!");
+                    getLogger().severe(" Vui long dung key khac hoac key vo han.");
+                    getLogger().severe("=========================================");
+                    getServer().getPluginManager().disablePlugin(this);
+                    return;
+                }
+                markActivated(usedOneTimeFile, "USED");
+                markActivated(activatedFile, "ONE_TIME");
+                if (configFile.exists()) configFile.delete();
+                getLogger().info("[NTAplugins] Kich hoat thanh cong (Key 1 lan)! Da xoa config.yml.");
+            } else {
+                getLogger().severe("=========================================");
+                getLogger().severe(" [NTAplugins] KEY KHONG HOP LE HOAC TRONG!");
+                getLogger().severe(" Vui long nhap dung key trong config.yml");
+                getLogger().severe("=========================================");
+                getServer().getPluginManager().disablePlugin(this);
+                return;
+            }
         }
 
         this.homeData = new HomeData(this);
@@ -42,7 +70,15 @@ public class HomeGUI extends JavaPlugin {
 
         getServer().getPluginManager().registerEvents(homeMenu, this);
         getServer().getPluginManager().registerEvents(teamMenu, this);
-        getLogger().info("NTAplugins da xac thuc key va bat thanh cong!");
+        getLogger().info("NTAplugins da bat thanh cong!");
+    }
+
+    private void markActivated(File file, String content) {
+        try {
+            Files.writeString(file.toPath(), content);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
     }
 
     @Override
