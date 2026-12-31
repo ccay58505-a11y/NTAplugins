@@ -43,7 +43,7 @@ public class TeamMenu implements Listener {
     public void openMain(Player player) {
         String teamName = plugin.getTeamData().getPlayerTeam(player.getUniqueId());
 
-        String rawTitle = "§f%img_offset_-8%%img_team_menu_bg%";
+        String rawTitle = "§f%img_offset_-2%%img_team_menu_bg%";
         String title = Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")
                 ? PlaceholderAPI.setPlaceholders(player, rawTitle)
                 : TITLE_MAIN;
