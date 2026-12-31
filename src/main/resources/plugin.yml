@@ -1,0 +1,46 @@
+name: NTAplugins
+version: 1.0.0
+main: vn.heopcmc.homegui.HomeGUI
+api-version: '1.21'
+author: HeopcMC6833
+description: Plugin NTAplugins - 14 Homes GUI + Team System GUI
+
+commands:
+  homes:
+    description: Mo GUI 14 Home va Home Team
+    aliases: [home, sethome]
+  teams:
+    description: Mo GUI quan ly Team
+    aliases: [team]
+
+permissions:
+  homegui.team:
+    default: true
+  homegui.slot.1:
+    default: true
+  homegui.slot.2:
+    default: op
+  homegui.slot.3:
+    default: op
+  homegui.slot.4:
+    default: op
+  homegui.slot.5:
+    default: op
+  homegui.slot.6:
+    default: op
+  homegui.slot.7:
+    default: op
+  homegui.slot.8:
+    default: op
+  homegui.slot.9:
+    default: op
+  homegui.slot.10:
+    default: op
+  homegui.slot.11:
+    default: op
+  homegui.slot.12:
+    default: op
+  homegui.slot.13:
+    default: op
+  homegui.slot.14:
+    default: op
