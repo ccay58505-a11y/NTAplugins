@@ -4,6 +4,7 @@ main: vn.heopcmc.homegui.HomeGUI
 api-version: '1.21'
 author: HeopcMC6833
 description: Plugin NTAplugins - 14 Homes GUI + Team System GUI
+softdepend: [ItemsAdder, PlaceholderAPI]
 
 commands:
   homes:
