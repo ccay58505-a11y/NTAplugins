@@ -14,8 +14,10 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
 
 import java.util.*;
@@ -69,10 +71,9 @@ public class TeamMenu implements Listener {
                     ChatColor.DARK_RED + "" + ChatColor.BOLD + (isOwner ? "GIẢI TÁN / THOÁT TEAM" : "THOÁT TEAM"),
                     List.of(ChatColor.GRAY + "Bấm để rời khỏi team " + teamName)));
         } else {
-            // Nếu chưa có team: để trống icon trên slot 11 (ô 12) và slot 14 (ô 15) để lộ ảnh nền + và phong thư
-            // Người chơi vẫn bấm trực tiếp vào ô 11 và ô 14 được
-            inv.setItem(11, HomeMenu.createItem(Material.AIR, " ", null));
-            inv.setItem(14, HomeMenu.createItem(Material.AIR, " ", null));
+            // Để trống slot 11 và 14 để lộ ảnh nền + và phong thư
+            inv.setItem(11, null);
+            inv.setItem(14, null);
         }
 
         player.openInventory(inv);
@@ -206,6 +207,13 @@ public class TeamMenu implements Listener {
     }
 
     @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        UUID uuid = e.getPlayer().getUniqueId();
+        inMainMenu.remove(uuid);
+        waitingTeamName.remove(uuid);
+    }
+
+    @EventHandler
     public void onClick(InventoryClickEvent e) {
         if (!(e.getWhoClicked() instanceof Player player)) return;
         String title = e.getView().getTitle();
@@ -215,7 +223,7 @@ public class TeamMenu implements Listener {
             e.setCancelled(true);
             String teamName = plugin.getTeamData().getPlayerTeam(player.getUniqueId());
             if (teamName != null) {
-                if (clicked == null) return;
+                if (clicked == null || clicked.getType() == Material.AIR) return;
                 if (e.getRawSlot() == 11) openInvite(player);
                 else if (e.getRawSlot() == 13) openKick(player);
                 else if (e.getRawSlot() == 15) {
@@ -224,7 +232,6 @@ public class TeamMenu implements Listener {
                     player.sendMessage(ChatColor.YELLOW + "[TEAM] Bạn đã rời khỏi team " + teamName + "!");
                 }
             } else {
-                // Ô 12 (rawSlot 11) = Tạo Team (+), Ô 15 (rawSlot 14) = Tham gia / Lời mời (phong thư)
                 if (e.getRawSlot() == 11) openCreate(player);
                 else if (e.getRawSlot() == 14) openJoinMenu(player);
             }
@@ -244,7 +251,9 @@ public class TeamMenu implements Listener {
         if (title.equals(TITLE_INVITE)) {
             e.setCancelled(true);
             if (clicked == null || clicked.getType() != Material.PLAYER_HEAD) return;
-            String targetName = ChatColor.stripColor(clicked.getItemMeta().getDisplayName());
+            ItemMeta meta = clicked.getItemMeta();
+            if (meta == null) return;
+            String targetName = ChatColor.stripColor(meta.getDisplayName());
             Player target = Bukkit.getPlayerExact(targetName);
             String teamName = plugin.getTeamData().getPlayerTeam(player.getUniqueId());
             if (target != null && teamName != null) {
@@ -260,7 +269,9 @@ public class TeamMenu implements Listener {
         if (title.equals(TITLE_KICK)) {
             e.setCancelled(true);
             if (clicked == null || clicked.getType() != Material.PLAYER_HEAD) return;
-            String targetName = ChatColor.stripColor(clicked.getItemMeta().getDisplayName());
+            ItemMeta meta = clicked.getItemMeta();
+            if (meta == null) return;
+            String targetName = ChatColor.stripColor(meta.getDisplayName());
             String teamName = plugin.getTeamData().getPlayerTeam(player.getUniqueId());
             if (teamName != null) {
                 for (UUID memberId : plugin.getTeamData().getMembers(teamName)) {
@@ -289,7 +300,9 @@ public class TeamMenu implements Listener {
         if (title.equals(TITLE_ALL_TEAMS)) {
             e.setCancelled(true);
             if (clicked == null || clicked.getType() != Material.SHIELD) return;
-            String teamName = ChatColor.stripColor(clicked.getItemMeta().getDisplayName());
+            ItemMeta meta = clicked.getItemMeta();
+            if (meta == null) return;
+            String teamName = ChatColor.stripColor(meta.getDisplayName());
             UUID ownerId = plugin.getTeamData().getTeamOwner(teamName);
             plugin.getTeamData().addJoinRequest(teamName, player.getUniqueId());
             player.sendMessage(ChatColor.GREEN + "[TEAM] Đã gửi yêu cầu xin vào team " + teamName + "!");
@@ -312,7 +325,9 @@ public class TeamMenu implements Listener {
         if (title.equals(TITLE_MY_INVITES)) {
             e.setCancelled(true);
             if (clicked == null || clicked.getType() != Material.EMERALD_BLOCK) return;
-            String teamName = ChatColor.stripColor(clicked.getItemMeta().getDisplayName());
+            ItemMeta meta = clicked.getItemMeta();
+            if (meta == null) return;
+            String teamName = ChatColor.stripColor(meta.getDisplayName());
             if (plugin.getTeamData().teamExists(teamName)) {
                 plugin.getTeamData().addMember(teamName, player.getUniqueId());
                 player.sendMessage(ChatColor.GREEN + "[TEAM] Bạn đã gia nhập team " + teamName + "!");
